@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>局域网文件传输 - 管理端</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;min-height:100vh;color:#2d2b3a;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;z-index:-2;background:linear-gradient(135deg,#f0eeff 0%,#e8f0ff 35%,#f5f0ff 65%,#eef5ff 100%)}
+body::after{content:'';position:fixed;top:-30%;left:-15%;width:70%;height:70%;border-radius:50%;background:radial-gradient(circle,rgba(140,120,240,.15) 0%,transparent 70%);z-index:-1;filter:blur(80px);animation:orbFloat 20s ease-in-out infinite alternate}
+@keyframes orbFloat{0%{transform:translate(0,0)}100%{transform:translate(15%,10%)}}
+.orb-2{position:fixed;bottom:-25%;right:-10%;width:60%;height:60%;border-radius:50%;background:radial-gradient(circle,rgba(100,140,240,.12) 0%,transparent 70%);z-index:-1;filter:blur(80px);animation:orbFloat2 18s ease-in-out infinite alternate}
+@keyframes orbFloat2{0%{transform:translate(0,0)}100%{transform:translate(-10%,-12%)}}
+
+.glass{background:rgba(255,255,255,.55);backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4);border:1px solid rgba(255,255,255,.7);border-radius:16px;box-shadow:0 4px 24px rgba(100,80,160,.06)}
+.glass-strong{background:rgba(255,255,255,.7);backdrop-filter:blur(32px) saturate(1.6);-webkit-backdrop-filter:blur(32px) saturate(1.6);border:1px solid rgba(255,255,255,.8);border-radius:16px;box-shadow:0 8px 32px rgba(100,80,160,.1)}
+
+.header{padding:20px 32px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;border-radius:0 0 16px 16px;border-bottom:1px solid rgba(140,120,200,.08);position:relative;z-index:60}
+.header h1{font-size:22px;font-weight:700;letter-spacing:-.5px;display:flex;align-items:center;gap:10px;color:#2d2b3a}
+.header h1 svg{opacity:.5;color:#7c6bc4}
+.header-right{display:flex;align-items:center;gap:12px}
+
+.lang-select{position:relative}
+.lang-btn{display:flex;align-items:center;gap:6px;font-size:12px;color:rgba(45,43,58,.6);background:rgba(120,100,200,.06);padding:6px 12px;border-radius:8px;border:1px solid rgba(120,100,200,.08);cursor:pointer;transition:all .2s;user-select:none}
+.lang-btn:hover{background:rgba(120,100,200,.12);border-color:rgba(120,100,200,.2)}
+.lang-btn svg{opacity:.5}
+.lang-dropdown{display:none;position:absolute;top:calc(100% + 4px);right:0;background:rgba(255,255,255,.92);backdrop-filter:blur(20px);border:1px solid rgba(120,100,200,.12);border-radius:10px;box-shadow:0 8px 32px rgba(100,80,160,.15);z-index:50;min-width:140px;overflow:hidden}
+.lang-dropdown.show{display:block}
+.lang-option{padding:8px 14px;font-size:13px;color:#4a475e;cursor:pointer;transition:background .15s}
+.lang-option:hover{background:rgba(120,100,200,.08)}
+.lang-option.active{color:#5b4fc4;font-weight:600;background:rgba(102,126,234,.08)}
+
+.notify-btn{display:flex;align-items:center;gap:6px;font-size:12px;color:rgba(45,43,58,.5);background:rgba(120,100,200,.06);padding:6px 12px;border-radius:8px;border:1px solid rgba(120,100,200,.08);cursor:pointer;transition:all .2s}
+.notify-btn:hover{background:rgba(120,100,200,.12);border-color:rgba(120,100,200,.2)}
+.notify-btn.granted{color:#059669;background:rgba(5,150,105,.06);border-color:rgba(5,150,105,.1);cursor:default;pointer-events:none}
+.notify-btn.denied{color:#dc2626;background:rgba(220,38,38,.04);border-color:rgba(220,38,38,.08);cursor:default;pointer-events:none}
+.notify-btn svg{opacity:.6}
+.wifi-badge{display:flex;align-items:center;gap:6px;font-size:12px;color:rgba(45,43,58,.5);background:rgba(120,100,200,.06);padding:6px 12px;border-radius:8px;border:1px solid rgba(120,100,200,.08)}
+.wifi-badge svg{opacity:.5}
+.client-link{background:rgba(120,100,200,.06);padding:10px 16px;border-radius:12px;display:flex;align-items:center;gap:12px;cursor:pointer;transition:all .25s;border:1px solid rgba(120,100,200,.1)}
+.client-link:hover{background:rgba(120,100,200,.12);border-color:rgba(120,100,200,.2)}
+.client-url{font-size:13px;word-break:break-all;color:#6b6882;font-family:'SF Mono',Monaco,Consolas,monospace}
+.copy-hint{font-size:11px;color:#a09cb2;margin-top:2px}
+.qr-trigger{display:flex;align-items:center;gap:8px}
+.qr-icon{width:36px;height:36px;background:rgba(120,100,200,.08);border-radius:8px;display:flex;align-items:center;justify-content:center}
+.qr-icon svg{width:22px;height:22px;color:#7c6bc4}
+.container{max-width:1100px;margin:0 auto;padding:24px 20px 48px}
+
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin-bottom:24px}
+.stat-card{padding:14px 20px;display:flex;align-items:center;gap:14px;transition:transform .25s,box-shadow .25s}
+.stat-card:hover{transform:translateY(-2px);box-shadow:0 8px 32px rgba(100,80,160,.12)}
+.stat-icon{opacity:.7;flex-shrink:0}
+.stat-body{display:flex;flex-direction:column}
+.stat-num{font-size:28px;font-weight:700;line-height:1.2}
+.stat-label{font-size:11px;color:#a09cb2;letter-spacing:.5px;text-transform:uppercase;margin-top:2px}
+.stat-pending .stat-num{color:#d97706}
+.stat-approved .stat-num{color:#059669}
+.stat-rejected .stat-num{color:#9b8ec4}
+.stat-blocked .stat-num{color:#dc2626}
+
+.section{padding:24px}
+.section-title{font-size:15px;font-weight:600;margin-bottom:16px;display:flex;align-items:center;gap:8px;color:#3d3a50}
+.section-title svg{opacity:.5;color:#7c6bc4}
+
+.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.setting-item{display:flex;align-items:center;gap:12px}
+.setting-label{font-size:12px;color:#a09cb2;letter-spacing:.3px;font-weight:500;white-space:nowrap;min-width:56px}
+.setting-body{display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex:1}
+.toggle{position:relative;width:44px;height:24px;cursor:pointer;flex-shrink:0}
+.toggle input{opacity:0;width:0;height:0}
+.toggle .slider{position:absolute;inset:0;background:rgba(120,100,200,.15);border-radius:24px;transition:.3s}
+.toggle .slider::before{content:'';position:absolute;width:18px;height:18px;left:3px;bottom:3px;background:#fff;border-radius:50%;transition:.3s;box-shadow:0 1px 4px rgba(0,0,0,.1)}
+.toggle input:checked+.slider{background:linear-gradient(135deg,#667eea,#764ba2)}
+.toggle input:checked+.slider::before{transform:translateX(20px)}
+.toggle-label{font-size:13px;color:#6b6882}
+.hostname-value{font-size:15px;font-weight:600;color:#3d3a50}
+.hostname-input,.port-input,.upload-dir-input{font-size:13px;padding:6px 12px;border-radius:8px;border:1px solid rgba(120,100,200,.2);background:rgba(255,255,255,.6);color:#2d2b3a;outline:none;font-family:inherit}
+.hostname-input{width:160px}
+.port-input{width:80px;text-align:center}
+.upload-dir-input{width:240px;font-family:'SF Mono',Monaco,Consolas,monospace;font-size:12px}
+.hostname-input:focus,.port-input:focus,.upload-dir-input:focus{border-color:rgba(102,126,234,.5);box-shadow:0 0 0 3px rgba(102,126,234,.1)}
+.btn-icon{width:32px;height:32px;border-radius:8px;border:1px solid rgba(120,100,200,.12);background:rgba(120,100,200,.06);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;color:#7c6bc4;flex-shrink:0}
+.btn-icon:hover{background:rgba(120,100,200,.14);border-color:rgba(120,100,200,.25)}
+.btn-icon svg{width:16px;height:16px}
+.dir-value{font-size:13px;color:#3d3a50;font-family:'SF Mono',Monaco,Consolas,monospace;word-break:break-all;max-width:240px}
+.dir-default{font-size:13px;color:#a09cb2;font-style:italic}
+
+.btn{border:none;padding:7px 16px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:600;transition:all .2s;letter-spacing:.3px}
+.btn:hover{transform:translateY(-1px)}
+.btn:active{transform:translateY(0)}
+.btn-approve{background:rgba(5,150,105,.1);color:#059669;border:1px solid rgba(5,150,105,.2)}
+.btn-approve:hover{background:rgba(5,150,105,.2)}
+.btn-reject{background:rgba(220,38,38,.08);color:#dc2626;border:1px solid rgba(220,38,38,.15)}
+.btn-reject:hover{background:rgba(220,38,38,.16)}
+.btn-block{background:rgba(124,58,237,.08);color:#7c3aed;border:1px solid rgba(124,58,237,.15)}
+.btn-block:hover{background:rgba(124,58,237,.16)}
+.btn-unblock{background:rgba(100,90,140,.08);color:#6b6882;border:1px solid rgba(100,90,140,.12)}
+.btn-unblock:hover{background:rgba(100,90,140,.15)}
+.btn-sm{padding:4px 10px;font-size:11px}
+.btn-view{background:rgba(102,126,234,.08);color:#5b4fc4;border:1px solid rgba(102,126,234,.15)}
+.btn-view:hover{background:rgba(102,126,234,.16)}
+.btn-delete{background:rgba(220,38,38,.06);color:#dc2626;border:1px solid rgba(220,38,38,.12)}
+.btn-delete:hover{background:rgba(220,38,38,.14)}
+.btn-clear{padding:5px 14px;border:1px solid rgba(220,38,38,.12);background:rgba(220,38,38,.05);border-radius:8px;font-size:11px;cursor:pointer;transition:all .2s;color:#dc2626;font-weight:600;letter-spacing:.3px;margin-left:auto}
+.btn-clear:hover{background:rgba(220,38,38,.12);border-color:rgba(220,38,38,.25)}
+
+.empty{text-align:center;padding:32px;color:#b8b4c8;font-size:13px;flex:1;display:flex;align-items:center;justify-content:center}
+
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;padding:10px 12px;border-bottom:1px solid rgba(120,100,200,.08);color:#a09cb2;font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.8px}
+td{padding:10px 12px;border-bottom:1px solid rgba(120,100,200,.04);vertical-align:middle;color:#4a475e}
+tr:hover td{background:rgba(120,100,200,.03)}
+.badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600;letter-spacing:.3px}
+.badge-pending{background:rgba(217,119,6,.1);color:#b45309;border:1px solid rgba(217,119,6,.15)}
+.badge-approved{background:rgba(5,150,105,.08);color:#047857;border:1px solid rgba(5,150,105,.12)}
+.badge-rejected{background:rgba(220,38,38,.06);color:#b91c1c;border:1px solid rgba(220,38,38,.1)}
+.badge-blocked{background:rgba(124,58,237,.08);color:#6d28d9;border:1px solid rgba(124,58,237,.12)}
+.badge-pre-pending{background:rgba(59,130,246,.08);color:#2563eb;border:1px solid rgba(59,130,246,.12)}
+.badge-pre-approved{background:rgba(16,185,129,.08);color:#059669;border:1px solid rgba(16,185,129,.12)}
+.actions{display:flex;gap:6px;flex-wrap:wrap}
+
+.filter-bar{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.filter-btn{padding:6px 14px;border:1px solid rgba(120,100,200,.1);background:rgba(255,255,255,.4);border-radius:20px;font-size:12px;cursor:pointer;transition:all .25s;color:#6b6882}
+.filter-btn:hover{background:rgba(120,100,200,.1);color:#4a475e}
+.filter-btn.active{background:linear-gradient(135deg,rgba(102,126,234,.2),rgba(118,75,162,.2));color:#5b4fc4;border-color:rgba(102,126,234,.3)}
+
+.text-muted{color:#b8b4c8;font-size:12px}
+.text-ellipsis{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block}
+.no-wrap{white-space:nowrap}
+.file-name-cell{max-width:300px}
+.actions{white-space:nowrap}
+.file-link{color:#5b4fc4;cursor:pointer;text-decoration:none;transition:color .2s}
+.file-link:hover{color:#7c3aed;text-decoration:underline}
+
+.content-area{display:flex;flex-direction:column;gap:20px}
+.content-area .section{width:100%}
+.content-area .section.history{min-height:auto}
+.history-body{min-height:440px;display:flex;flex-direction:column}
+.content-area .section.history #historyTable{flex:1;overflow:auto}
+.content-area .section.blocked{min-height:auto}
+
+.qr-modal{display:none;position:fixed;inset:0;background:rgba(45,43,58,.3);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);z-index:100;align-items:center;justify-content:center}
+.qr-modal.show{display:flex}
+.qr-modal-content{padding:32px;text-align:center;max-width:340px}
+.qr-modal-content img{margin:16px 0;border-radius:12px;background:#fff;padding:12px;box-shadow:0 2px 12px rgba(0,0,0,.06)}
+.qr-modal-content .client-url-full{font-size:13px;color:#6b6882;word-break:break-all;margin-bottom:12px;font-family:'SF Mono',Monaco,Consolas,monospace}
+.qr-modal-content .close-btn{margin-top:16px;padding:10px 28px;background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;border:none;border-radius:10px;cursor:pointer;font-size:14px;font-weight:500;transition:opacity .2s}
+.qr-modal-content .close-btn:hover{opacity:.85}
+
+.toast{position:fixed;top:20px;right:20px;padding:14px 20px;border-radius:12px;font-size:14px;z-index:200;animation:toastIn .3s ease;box-shadow:0 8px 32px rgba(100,80,160,.2);max-width:360px}
+.toast-in{background:rgba(255,255,255,.9);backdrop-filter:blur(20px);border:1px solid rgba(120,100,200,.15);color:#2d2b3a}
+.toast-in .toast-title{font-weight:600;margin-bottom:4px;color:#5b4fc4}
+.toast-in .toast-body{font-size:13px;color:#6b6882}
+@keyframes toastIn{from{opacity:0;transform:translateY(-20px)}to{opacity:1;transform:translateY(0)}}
+
+.confirm-modal{display:none;position:fixed;inset:0;background:rgba(45,43,58,.3);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);z-index:100;align-items:center;justify-content:center}
+.confirm-modal.show{display:flex}
+.confirm-modal-content{padding:32px;max-width:400px;width:90%}
+.confirm-modal-content h3{font-size:16px;font-weight:600;color:#2d2b3a;margin-bottom:12px}
+.confirm-modal-content p{font-size:13px;color:#6b6882;margin-bottom:16px;line-height:1.5}
+.confirm-modal-content .modal-checkbox{display:flex;align-items:center;gap:8px;margin-bottom:20px;font-size:13px;color:#4a475e;cursor:pointer}
+.confirm-modal-content .modal-checkbox input{width:16px;height:16px;accent-color:#667eea}
+.confirm-modal-content .modal-actions{display:flex;gap:10px;justify-content:flex-end}
+.confirm-modal-content .modal-actions .btn{padding:8px 20px;font-size:13px}
+.btn-cancel{background:rgba(120,100,200,.08);color:#6b6882;border:1px solid rgba(120,100,200,.12)}
+.btn-cancel:hover{background:rgba(120,100,200,.14)}
+.btn-danger{background:rgba(220,38,38,.1);color:#dc2626;border:1px solid rgba(220,38,38,.2)}
+.btn-danger:hover{background:rgba(220,38,38,.2)}
+
+.expand-btn{display:block;margin:12px auto 0;padding:6px 20px;background:rgba(120,100,200,.06);border:1px solid rgba(120,100,200,.1);border-radius:20px;font-size:12px;color:#6b6882;cursor:pointer;transition:all .2s}
+.expand-btn:hover{background:rgba(120,100,200,.12);color:#4a475e}
+
+.dir-modal{display:none;position:fixed;inset:0;background:rgba(45,43,58,.3);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);z-index:100;align-items:center;justify-content:center}
+.dir-modal.show{display:flex}
+.dir-modal-content{padding:28px;max-width:520px;width:92%;max-height:80vh;display:flex;flex-direction:column}
+.dir-modal-content h3{font-size:16px;font-weight:600;color:#2d2b3a;margin-bottom:16px}
+.dir-breadcrumb{display:flex;align-items:center;gap:4px;margin-bottom:12px;flex-wrap:wrap;font-size:13px}
+.dir-crumb{color:#5b4fc4;cursor:pointer;padding:3px 6px;border-radius:6px;transition:background .15s}
+.dir-crumb:hover{background:rgba(102,126,234,.1)}
+.dir-crumb-sep{color:#b8b4c8;font-size:11px}
+.dir-list{flex:1;overflow-y:auto;border:1px solid rgba(120,100,200,.1);border-radius:10px;min-height:280px;max-height:360px;background:rgba(255,255,255,.4)}
+.dir-item{display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer;transition:background .15s;border-bottom:1px solid rgba(120,100,200,.04);font-size:13px;color:#3d3a50}
+.dir-item:last-child{border-bottom:none}
+.dir-item:hover{background:rgba(102,126,234,.06)}
+.dir-item.selected{background:rgba(102,126,234,.12);color:#5b4fc4}
+.dir-item svg{flex-shrink:0;opacity:.5;color:#7c6bc4}
+.dir-empty{text-align:center;padding:40px;color:#b8b4c8;font-size:13px}
+.dir-footer{display:flex;align-items:center;justify-content:space-between;margin-top:16px;gap:12px}
+.dir-current-path{font-size:12px;color:#6b6882;font-family:'SF Mono',Monaco,Consolas,monospace;word-break:break-all;flex:1;min-width:0}
+.dir-actions{display:flex;gap:8px;flex-shrink:0}
+
+.loading-overlay{display:none;position:fixed;inset:0;background:rgba(255,255,255,.85);backdrop-filter:blur(8px);z-index:300;align-items:center;justify-content:center;flex-direction:column;gap:16px}
+.loading-overlay.show{display:flex}
+.loading-spinner{width:40px;height:40px;border:3px solid rgba(120,100,200,.15);border-top-color:#667eea;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-text{font-size:15px;color:#5b4fc4;font-weight:500}
+
+@media(max-width:860px){
+  .header{padding:16px}
+  .header h1{font-size:18px}
+  .container{padding:12px}
+  table{font-size:12px}
+  td,th{padding:8px 6px}
+  .settings-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<div class="orb-2"></div>
+
+<div class="header glass" style="border-radius:0 0 16px 16px">
+  <h1>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>
+    <span data-i18n="title">局域网文件传输</span>
+  </h1>
+  <div class="header-right">
+    <div class="lang-select" id="langSelect">
+      <div class="lang-btn" onclick="toggleLangDropdown()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20a14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+        <span id="langLabel">中文</span>
+      </div>
+      <div class="lang-dropdown" id="langDropdown"></div>
+    </div>
+    <div class="notify-btn" id="notifyBtn" onclick="requestNotify()" title="点击开启浏览器通知">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+      <span id="notifyLabel" data-i18n="notify">通知</span>
+    </div>
+    <div class="wifi-badge" id="wifiBadge" style="display:none">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/></svg>
+      <span id="wifiName"></span>
+    </div>
+    <div class="client-link" onclick="copyUrl()" title="点击复制链接">
+      <div class="qr-trigger" onclick="event.stopPropagation();showQR()">
+        <div class="qr-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="8" height="8" rx="1"/><rect x="14" y="2" width="8" height="8" rx="1"/><rect x="2" y="14" width="8" height="8" rx="1"/><rect x="14" y="14" width="4" height="4"/><line x1="22" y1="14" x2="22" y2="18"/><line x1="14" y1="22" x2="18" y2="22"/><line x1="22" y1="22" x2="22" y2="22"/></svg>
+        </div>
+      </div>
+      <div>
+        <div class="client-url" id="clientUrl">{{CLIENT_URL}}</div>
+        <div class="copy-hint" data-i18n="copyHint">点击复制客户端链接</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+  <div class="stats">
+    <div class="stat-card glass stat-pending">
+      <div class="stat-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div>
+      <div class="stat-body"><div class="stat-num" id="statPending">-</div><div class="stat-label" data-i18n="statPending">待审核</div></div>
+    </div>
+    <div class="stat-card glass stat-approved">
+      <div class="stat-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.801 10A10 10 0 1 1 17 3.335"/><path d="m9 11l3 3L22 4"/></svg></div>
+      <div class="stat-body"><div class="stat-num" id="statApproved">-</div><div class="stat-label" data-i18n="statApproved">已通过</div></div>
+    </div>
+    <div class="stat-card glass stat-rejected">
+      <div class="stat-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#9b8ec4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m15 9l-6 6m0-6l6 6"/></svg></div>
+      <div class="stat-body"><div class="stat-num" id="statRejected">-</div><div class="stat-label" data-i18n="statRejected">已拒绝</div></div>
+    </div>
+    <div class="stat-card glass stat-blocked">
+      <div class="stat-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1zM4.243 5.21l14.39 12.472"/></svg></div>
+      <div class="stat-body"><div class="stat-num" id="statBlocked">-</div><div class="stat-label" data-i18n="statBlocked">封禁IP</div></div>
+    </div>
+  </div>
+
+  <div class="content-area">
+    <div class="section glass">
+      <div class="section-title">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0a2.34 2.34 0 0 0 3.319 1.915a2.34 2.34 0 0 1 2.33 4.033a2.34 2.34 0 0 0 0 3.831a2.34 2.34 0 0 1-2.33 4.033a2.34 2.34 0 0 0-3.319 1.915a2.34 2.34 0 0 1-4.659 0a2.34 2.34 0 0 0-3.32-1.915a2.34 2.34 0 0 1-2.33-4.033a2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg>
+        <span data-i18n="settings">设置</span>
+      </div>
+      <div class="settings-grid">
+        <div class="setting-item">
+          <div class="setting-label" data-i18n="hostname">主机名</div>
+          <div class="setting-body">
+            <span class="hostname-value" id="hostnameDisplay">-</span>
+            <input class="hostname-input" id="hostnameInput" style="display:none" maxlength="30" data-i18n-placeholder="hostnamePlaceholder" placeholder="输入主机名">
+            <button class="btn-icon" id="hostnameEditBtn" onclick="editHostname()" title="修改">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+            </button>
+            <button class="btn-icon" id="hostnameSaveBtn" onclick="saveHostname()" title="保存" style="display:none">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.801 10A10 10 0 1 1 17 3.335"/><path d="m9 11l3 3L22 4"/></svg>
+            </button>
+            <button class="btn-icon" id="hostnameCancelBtn" onclick="cancelHostname()" title="取消" style="display:none">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m15 9l-6 6m0-6l6 6"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="setting-item">
+          <div class="setting-label" data-i18n="uploadDir">存储目录</div>
+          <div class="setting-body">
+            <span class="dir-default" id="uploadDirDisplay">-</span>
+            <button class="btn-icon" onclick="editUploadDir()" title="修改">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+            </button>
+            <button class="btn-icon" onclick="openDirectory()" title="打开目录">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="setting-item">
+          <div class="setting-label" data-i18n="port">服务端口</div>
+          <div class="setting-body">
+            <span class="hostname-value" id="portDisplay">8878</span>
+            <input class="port-input" id="portInput" type="number" min="1024" max="65535" style="display:none">
+            <button class="btn-icon" id="portEditBtn" onclick="editPort()" title="修改">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+            </button>
+            <button class="btn-icon" id="portSaveBtn" onclick="savePort()" title="保存" style="display:none">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.801 10A10 10 0 1 1 17 3.335"/><path d="m9 11l3 3L22 4"/></svg>
+            </button>
+            <button class="btn-icon" id="portCancelBtn" onclick="cancelPort()" title="取消" style="display:none">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m15 9l-6 6m0-6l6 6"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="setting-item">
+          <div class="setting-label" data-i18n="autoApprove">自动审核</div>
+          <div class="setting-body">
+            <label class="toggle"><input type="checkbox" id="autoApprove" onchange="toggleAuto()"><span class="slider"></span></label>
+            <span class="toggle-label" data-i18n="autoApproveDesc">跳过审核直接保存文件</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="section glass history">
+      <div class="section-title" style="display:flex;align-items:center">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <span data-i18n="uploadHistory">上传记录</span>
+        <button class="btn-clear" onclick="showClearModal()" data-i18n="clearAll">清空</button>
+      </div>
+      <div class="history-body">
+        <div class="filter-bar">
+          <button class="filter-btn active" data-filter="all" onclick="setFilter('all')" data-i18n="filterAll">全部</button>
+          <button class="filter-btn" data-filter="pending" onclick="setFilter('pending')" data-i18n="filterPending">待审核</button>
+          <button class="filter-btn" data-filter="approved" onclick="setFilter('approved')" data-i18n="filterApproved">已通过</button>
+          <button class="filter-btn" data-filter="rejected" onclick="setFilter('rejected')" data-i18n="filterRejected">已拒绝</button>
+        </div>
+        <div id="historyTable" style="flex:1"></div>
+      </div>
+    </div>
+    <div class="section glass blocked">
+      <div class="section-title">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1zM4.243 5.21l14.39 12.472"/></svg>
+        <span data-i18n="blockedList">封禁列表</span>
+      </div>
+      <div id="blockedList"><div class="empty" data-i18n="noBlocked">暂无封禁IP</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="qr-modal" id="qrModal" onclick="hideQR()">
+  <div class="qr-modal-content glass-strong" onclick="event.stopPropagation()">
+    <div style="font-weight:600;font-size:16px;color:#2d2b3a" data-i18n="scanQR">扫码访问上传页面</div>
+    <div class="client-url-full" id="qrUrl"></div>
+    <div id="qrImage"></div>
+    <div class="text-muted" data-i18n="scanHint">手机扫描二维码即可上传文件</div>
+    <button class="close-btn" onclick="hideQR()" data-i18n="close">关闭</button>
+  </div>
+</div>
+
+<div class="confirm-modal" id="confirmModal">
+  <div class="confirm-modal-content glass-strong">
+    <h3 id="confirmTitle">确认操作</h3>
+    <p id="confirmDesc"></p>
+    <label class="modal-checkbox"><input type="checkbox" id="confirmDeleteFiles"> <span data-i18n="deleteFiles">同时删除文件</span></label>
+    <div class="modal-actions">
+      <button class="btn btn-cancel" onclick="hideConfirmModal()" data-i18n="cancel">取消</button>
+      <button class="btn btn-danger" id="confirmOkBtn" onclick="confirmAction()" data-i18n="confirm">确认</button>
+    </div>
+  </div>
+</div>
+
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="loading-spinner"></div>
+  <div class="loading-text" data-i18n="restarting">正在重启服务，请稍候...</div>
+</div>
+
+<div class="dir-modal" id="dirModal">
+  <div class="dir-modal-content glass-strong">
+    <h3 data-i18n="dirBrowser">选择存储目录</h3>
+    <div class="dir-breadcrumb" id="dirBreadcrumb"></div>
+    <div class="dir-list" id="dirList"></div>
+    <div class="dir-footer">
+      <div class="dir-current-path" id="dirCurrentPath"></div>
+      <div class="dir-actions">
+        <button class="btn btn-cancel" onclick="hideDirModal()" data-i18n="cancel">取消</button>
+        <button class="btn btn-approve" onclick="selectDir()" data-i18n="selectDir">选择此目录</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+var clientUrl='{{CLIENT_URL}}';
+var qrUrl='{{QR_URL}}';
+var currentFilter='all';
+var blockedIps=[];
+var currentHostname='';
+var currentUploadDir='';
+var currentPort=8878;
+var lastUploadCount=-1;
+var allHistoryItems=[];
+var showAllHistory=false;
+var confirmCallback=null;
+
+var LANGS={zh:'中文',en:'English',es:'Español',pt:'Português',fr:'Français',de:'Deutsch',it:'Italiano',ja:'日本語',ko:'한국어'};
+var T={
+zh:{title:'局域网文件传输',notify:'通知',copyHint:'点击复制客户端链接',statPending:'待审核',statApproved:'已通过',statRejected:'已拒绝',statBlocked:'封禁IP',settings:'设置',hostname:'主机名',hostnamePlaceholder:'输入主机名',uploadDir:'存储目录',dirPlaceholder:'输入绝对路径，留空恢复默认',port:'服务端口',autoApprove:'自动审核',autoApproveDesc:'跳过审核直接保存文件',uploadHistory:'上传记录',clearAll:'清空',filterAll:'全部',filterPending:'待审核',filterApproved:'已通过',filterRejected:'已拒绝',blockedList:'封禁列表',noBlocked:'暂无封禁IP',scanQR:'扫码访问上传页面',scanHint:'手机扫描二维码即可上传文件',close:'关闭',deleteFiles:'同时删除文件',cancel:'取消',confirm:'确认',restarting:'正在重启服务，请稍候...',emptyHistory:'暂无记录',ipAddr:'IP地址',action:'操作',fileName:'文件名',size:'大小',status:'状态',uploadIP:'上传IP',time:'时间',unblock:'解封',approve:'通过',reject:'拒绝',blockIP:'封禁IP',viewFile:'查看文件',delete:'删除',expandMore:'展开更多',collapse:'收起',records:'条记录',statusPending:'审核中',statusApproved:'已通过',statusRejected:'已拒绝',statusPrePending:'大文件待审',statusPreApproved:'大文件已审',notifyOn:'已开启通知',notifyOff:'通知未开启',notifyDenied:'通知已禁用',confirmDelete:'确认删除',confirmDeleteDesc:'确定要删除这条上传记录吗？此操作不可撤销。',confirmClear:'清空所有记录',confirmClearDesc:'确定要清空所有上传记录吗？所有待审核的记录将先被拒绝。此操作不可撤销。',defaultDir:'默认 uploads/',copied:'已复制!',errorOpen:'打开失败',defaultNotifyTitle:'通知已开启',defaultNotifyBody:'有新文件上传时会收到提醒',uploadSuccess:'上传成功',uploadPending:'文件已提交，等待管理员审核',dirBrowser:'选择存储目录',selectDir:'选择此目录',noSubdirs:'无子文件夹'},
+en:{title:'LAN File Transfer',notify:'Notify',copyHint:'Click to copy client link',statPending:'Pending',statApproved:'Approved',statRejected:'Rejected',statBlocked:'Blocked IP',settings:'Settings',hostname:'Hostname',hostnamePlaceholder:'Enter hostname',uploadDir:'Storage Dir',dirPlaceholder:'Absolute path, empty for default',port:'Port',autoApprove:'Auto Approve',autoApproveDesc:'Skip review, save files directly',uploadHistory:'Upload History',clearAll:'Clear',filterAll:'All',filterPending:'Pending',filterApproved:'Approved',filterRejected:'Rejected',blockedList:'Blocked List',noBlocked:'No blocked IPs',scanQR:'Scan to upload',scanHint:'Scan QR code to upload files',close:'Close',deleteFiles:'Also delete files',cancel:'Cancel',confirm:'Confirm',restarting:'Restarting service, please wait...',emptyHistory:'No records',ipAddr:'IP Address',action:'Action',fileName:'File Name',size:'Size',status:'Status',uploadIP:'Upload IP',time:'Time',unblock:'Unblock',approve:'Approve',reject:'Reject',blockIP:'Block IP',viewFile:'View File',delete:'Delete',expandMore:'Show more',collapse:'Collapse',records:'records',statusPending:'Pending',statusApproved:'Approved',statusRejected:'Rejected',statusPrePending:'Large File Pending',statusPreApproved:'Large File Approved',notifyOn:'Notifications On',notifyOff:'Notifications Off',notifyDenied:'Notifications Disabled',confirmDelete:'Confirm Delete',confirmDeleteDesc:'Delete this upload record? This cannot be undone.',confirmClear:'Clear All Records',confirmClearDesc:'Clear all upload records? All pending records will be rejected first. This cannot be undone.',defaultDir:'Default uploads/',copied:'Copied!',errorOpen:'Open failed',defaultNotifyTitle:'Notifications Enabled',defaultNotifyBody:'You will be notified when new files are uploaded',uploadSuccess:'Upload successful',uploadPending:'File submitted, awaiting review',dirBrowser:'Choose Storage Directory',selectDir:'Select This Directory',noSubdirs:'No subfolders'},
+es:{title:'Transferencia LAN',notify:'Notificar',copyHint:'Haz clic para copiar el enlace',statPending:'Pendiente',statApproved:'Aprobado',statRejected:'Rechazado',statBlocked:'IP Bloqueada',settings:'Configuración',hostname:'Nombre del host',hostnamePlaceholder:'Ingrese el nombre',uploadDir:'Directorio',dirPlaceholder:'Ruta absoluta, vacío por defecto',port:'Puerto',autoApprove:'Aprobación Automática',autoApproveDesc:'Omitir revisión y guardar directamente',uploadHistory:'Historial',clearAll:'Limpiar',filterAll:'Todos',filterPending:'Pendiente',filterApproved:'Aprobado',filterRejected:'Rechazado',blockedList:'Lista Bloqueada',noBlocked:'Sin IPs bloqueadas',scanQR:'Escanear para subir',scanHint:'Escanea el código QR para subir archivos',close:'Cerrar',deleteFiles:'Eliminar archivos también',cancel:'Cancelar',confirm:'Confirmar',restarting:'Reiniciando servicio, espere...',emptyHistory:'Sin registros',ipAddr:'Dirección IP',action:'Acción',fileName:'Nombre',size:'Tamaño',status:'Estado',uploadIP:'IP de subida',time:'Hora',unblock:'Desbloquear',approve:'Aprobar',reject:'Rechazar',blockIP:'Bloquear IP',viewFile:'Ver archivo',delete:'Eliminar',expandMore:'Mostrar más',collapse:'Colapsar',records:'registros',statusPending:'Pendiente',statusApproved:'Aprobado',statusRejected:'Rechazado',statusPrePending:'Archivo grande pendiente',statusPreApproved:'Archivo grande aprobado',notifyOn:'Notificaciones activadas',notifyOff:'Notificaciones desactivadas',notifyDenied:'Notificaciones deshabilitadas',confirmDelete:'Confirmar eliminación',confirmDeleteDesc:'¿Eliminar este registro? No se puede deshacer.',confirmClear:'Limpiar todos los registros',confirmClearDesc:'¿Limpiar todos los registros? Los pendientes serán rechazados primero. No se puede deshacer.',defaultDir:'Por defecto uploads/',copied:'¡Copiado!',errorOpen:'Error al abrir',defaultNotifyTitle:'Notificaciones activadas',defaultNotifyBody:'Recibirás notificaciones cuando se suban nuevos archivos',uploadSuccess:'Subida exitosa',uploadPending:'Archivo enviado, esperando revisión',dirBrowser:'Elegir directorio',selectDir:'Seleccionar este directorio',noSubdirs:'Sin subcarpetas'},
+pt:{title:'Transferência LAN',notify:'Notificar',copyHint:'Clique para copiar o link',statPending:'Pendente',statApproved:'Aprovado',statRejected:'Rejeitado',statBlocked:'IP Bloqueado',settings:'Configurações',hostname:'Nome do host',hostnamePlaceholder:'Digite o nome',uploadDir:'Diretório',dirPlaceholder:'Caminho absoluto, vazio para padrão',port:'Porta',autoApprove:'Aprovação Automática',autoApproveDesc:'Pular revisão e salvar diretamente',uploadHistory:'Histórico',clearAll:'Limpar',filterAll:'Todos',filterPending:'Pendente',filterApproved:'Aprovado',filterRejected:'Rejeitado',blockedList:'Lista Bloqueada',noBlocked:'Nenhum IP bloqueado',scanQR:'Escanear para enviar',scanHint:'Escaneie o QR code para enviar arquivos',close:'Fechar',deleteFiles:'Excluir arquivos também',cancel:'Cancelar',confirm:'Confirmar',restarting:'Reiniciando serviço, aguarde...',emptyHistory:'Sem registros',ipAddr:'Endereço IP',action:'Ação',fileName:'Nome',size:'Tamanho',status:'Status',uploadIP:'IP de envio',time:'Hora',unblock:'Desbloquear',approve:'Aprovar',reject:'Rejeitar',blockIP:'Bloquear IP',viewFile:'Ver arquivo',delete:'Excluir',expandMore:'Mostrar mais',collapse:'Recolher',records:'registros',statusPending:'Pendente',statusApproved:'Aprovado',statusRejected:'Rejeitado',statusPrePending:'Arquivo grande pendente',statusPreApproved:'Arquivo grande aprovado',notifyOn:'Notificações ativadas',notifyOff:'Notificações desativadas',notifyDenied:'Notificações desabilitadas',confirmDelete:'Confirmar exclusão',confirmDeleteDesc:'Excluir este registro? Não pode ser desfeito.',confirmClear:'Limpar todos os registros',confirmClearDesc:'Limpar todos os registros? Os pendentes serão rejeitados primeiro. Não pode ser desfeito.',defaultDir:'Padrão uploads/',copied:'Copiado!',errorOpen:'Erro ao abrir',defaultNotifyTitle:'Notificações ativadas',defaultNotifyBody:'Você será notificado quando novos arquivos forem enviados',uploadSuccess:'Envio bem-sucedido',uploadPending:'Arquivo enviado, aguardando revisão',dirBrowser:'Escolher diretório',selectDir:'Selecionar este diretório',noSubdirs:'Sem subpastas'},
+fr:{title:'Transfert LAN',notify:'Notifier',copyHint:'Cliquez pour copier le lien',statPending:'En attente',statApproved:'Approuvé',statRejected:'Rejeté',statBlocked:'IP Bloquée',settings:'Paramètres',hostname:"Nom d'hôte",hostnamePlaceholder:"Entrez le nom",uploadDir:'Répertoire',dirPlaceholder:'Chemin absolu, vide par défaut',port:'Port',autoApprove:'Approbation Auto',autoApproveDesc:'Ignorer la révision et enregistrer directement',uploadHistory:'Historique',clearAll:'Effacer',filterAll:'Tous',filterPending:'En attente',filterApproved:'Approuvé',filterRejected:'Rejeté',blockedList:'Liste Bloquée',noBlocked:'Aucune IP bloquée',scanQR:'Scanner pour envoyer',scanHint:'Scannez le QR code pour envoyer des fichiers',close:'Fermer',deleteFiles:'Supprimer aussi les fichiers',cancel:'Annuler',confirm:'Confirmer',restarting:'Redémarrage du service, patientez...',emptyHistory:'Aucun enregistrement',ipAddr:'Adresse IP',action:'Action',fileName:'Nom',size:'Taille',status:'Statut',uploadIP:"IP d'envoi",time:'Heure',unblock:'Débloquer',approve:'Approuver',reject:'Rejeter',blockIP:'Bloquer IP',viewFile:'Voir le fichier',delete:'Supprimer',expandMore:'Afficher plus',collapse:'Réduire',records:'enregistrements',statusPending:'En attente',statusApproved:'Approuvé',statusRejected:'Rejeté',statusPrePending:'Gros fichier en attente',statusPreApproved:'Gros fichier approuvé',notifyOn:'Notifications activées',notifyOff:'Notifications désactivées',notifyDenied:'Notifications désactivées',confirmDelete:'Confirmer la suppression',confirmDeleteDesc:'Supprimer cet enregistrement ? Cette action est irréversible.',confirmClear:'Effacer tous les enregistrements',confirmClearDesc:'Effacer tous les enregistrements ? Les en attente seront rejetés. Irréversible.',defaultDir:'Par défaut uploads/',copied:'Copié !',errorOpen:"Erreur d'ouverture",defaultNotifyTitle:'Notifications activées',defaultNotifyBody:'Vous serez notifié lors de nouveaux envois',uploadSuccess:'Envoi réussi',uploadPending:'Fichier soumis, en attente de révision',dirBrowser:'Choisir le répertoire',selectDir:'Sélectionner ce répertoire',noSubdirs:'Aucun sous-dossier'},
+de:{title:'LAN-Dateiübertragung',notify:'Benachrichtigen',copyHint:'Klicken um Link zu kopieren',statPending:'Ausstehend',statApproved:'Genehmigt',statRejected:'Abgelehnt',statBlocked:'Blockierte IP',settings:'Einstellungen',hostname:'Hostname',hostnamePlaceholder:'Hostname eingeben',uploadDir:'Speicherordner',dirPlaceholder:'Absoluter Pfad, leer für Standard',port:'Port',autoApprove:'Auto-Genehmigung',autoApproveDesc:'Überspringe Prüfung und speichere direkt',uploadHistory:'Verlauf',clearAll:'Löschen',filterAll:'Alle',filterPending:'Ausstehend',filterApproved:'Genehmigt',filterRejected:'Abgelehnt',blockedList:'Blockierliste',noBlocked:'Keine blockierten IPs',scanQR:'Scannen zum Hochladen',scanHint:'QR-Code scannen um Dateien hochzuladen',close:'Schließen',deleteFiles:'Dateien auch löschen',cancel:'Abbrechen',confirm:'Bestätigen',restarting:'Dienst wird neu gestartet, bitte warten...',emptyHistory:'Keine Einträge',ipAddr:'IP-Adresse',action:'Aktion',fileName:'Name',size:'Größe',status:'Status',uploadIP:'Upload-IP',time:'Zeit',unblock:'Entblocken',approve:'Genehmigen',reject:'Ablehnen',blockIP:'IP Blockieren',viewFile:'Datei ansehen',delete:'Löschen',expandMore:'Mehr anzeigen',collapse:'Einklappen',records:'Einträge',statusPending:'Ausstehend',statusApproved:'Genehmigt',statusRejected:'Abgelehnt',statusPrePending:'Große Datei ausstehend',statusPreApproved:'Große Datei genehmigt',notifyOn:'Benachrichtigungen an',notifyOff:'Benachrichtigungen aus',notifyDenied:'Benachrichtigungen deaktiviert',confirmDelete:'Löschen bestätigen',confirmDeleteDesc:'Diesen Eintrag löschen? Kann nicht rückgängig gemacht werden.',confirmClear:'Alle Einträge löschen',confirmClearDesc:'Alle Einträge löschen? Ausstehende werden zuerst abgelehnt. Kann nicht rückgängig gemacht werden.',defaultDir:'Standard uploads/',copied:'Kopiert!',errorOpen:'Öffnen fehlgeschlagen',defaultNotifyTitle:'Benachrichtigungen aktiviert',defaultNotifyBody:'Sie werden benachrichtigt wenn neue Dateien hochgeladen werden',uploadSuccess:'Upload erfolgreich',uploadPending:'Datei eingereicht, wartet auf Prüfung',dirBrowser:'Speicherordner wählen',selectDir:'Diesen Ordner wählen',noSubdirs:'Keine Unterordner'},
+it:{title:'Trasferimento LAN',notify:'Notifica',copyHint:'Clicca per copiare il link',statPending:'In attesa',statApproved:'Approvato',statRejected:'Rifiutato',statBlocked:'IP Bloccato',settings:'Impostazioni',hostname:'Nome host',hostnamePlaceholder:'Inserisci il nome',uploadDir:'Directory',dirPlaceholder:'Percorso assoluto, vuoto per predefinito',port:'Porta',autoApprove:'Approvazione Auto',autoApproveDesc:'Salta revisione e salva direttamente',uploadHistory:'Cronologia',clearAll:'Pulisci',filterAll:'Tutti',filterPending:'In attesa',filterApproved:'Approvato',filterRejected:'Rifiutato',blockedList:'Lista Bloccati',noBlocked:'Nessun IP bloccato',scanQR:'Scansiona per caricare',scanHint:'Scansiona il QR code per caricare file',close:'Chiudi',deleteFiles:'Elimina anche i file',cancel:'Annulla',confirm:'Conferma',restarting:'Riavvio del servizio, attendere...',emptyHistory:'Nessun record',ipAddr:'Indirizzo IP',action:'Azione',fileName:'Nome',size:'Dimensione',status:'Stato',uploadIP:'IP di caricamento',time:'Ora',unblock:'Sblocca',approve:'Approva',reject:'Rifiuta',blockIP:'Blocca IP',viewFile:'Vedi file',delete:'Elimina',expandMore:'Mostra di più',collapse:'Comprimi',records:'record',statusPending:'In attesa',statusApproved:'Approvato',statusRejected:'Rifiutato',statusPrePending:'File grande in attesa',statusPreApproved:'File grande approvato',notifyOn:'Notifiche attive',notifyOff:'Notifiche disattive',notifyDenied:'Notifiche disabilitate',confirmDelete:'Conferma eliminazione',confirmDeleteDesc:'Eliminare questo record? Non può essere annullato.',confirmClear:'Pulisci tutti i record',confirmClearDesc:'Pulire tutti i record? Quelli in attesa saranno rifiutati. Non può essere annullato.',defaultDir:'Predefinito uploads/',copied:'Copiato!',errorOpen:'Errore apertura',defaultNotifyTitle:'Notifiche attivate',defaultNotifyBody:'Sarai notificato quando vengono caricati nuovi file',uploadSuccess:'Caricamento riuscito',uploadPending:'File inviato, in attesa di revisione',dirBrowser:'Scegli directory',selectDir:'Seleziona questa directory',noSubdirs:'Nessuna sottocartella'},
+ja:{title:'LANファイル転送',notify:'通知',copyHint:'クリックでリンクをコピー',statPending:'審査中',statApproved:'承認済',statRejected:'却下',statBlocked:'ブロックIP',settings:'設定',hostname:'ホスト名',hostnamePlaceholder:'ホスト名を入力',uploadDir:'保存先',dirPlaceholder:'絶対パス、空でデフォルト',port:'ポート',autoApprove:'自動承認',autoApproveDesc:'審査をスキップして直接保存',uploadHistory:'履歴',clearAll:'クリア',filterAll:'すべて',filterPending:'審査中',filterApproved:'承認済',filterRejected:'却下',blockedList:'ブロック一覧',noBlocked:'ブロックIPなし',scanQR:'スキャンしてアップロード',scanHint:'QRコードをスキャンしてファイルをアップロード',close:'閉じる',deleteFiles:'ファイルも削除',cancel:'キャンセル',confirm:'確認',restarting:'サービスを再起動中、お待ちください...',emptyHistory:'記録なし',ipAddr:'IPアドレス',action:'操作',fileName:'ファイル名',size:'サイズ',status:'ステータス',uploadIP:'アップロードIP',time:'時刻',unblock:'ブロック解除',approve:'承認',reject:'却下',blockIP:'IPブロック',viewFile:'ファイル表示',delete:'削除',expandMore:'もっと表示',collapse:'折りたたみ',records:'件',statusPending:'審査中',statusApproved:'承認済',statusRejected:'却下',statusPrePending:'大ファイル審査中',statusPreApproved:'大ファイル承認済',notifyOn:'通知オン',notifyOff:'通知オフ',notifyDenied:'通知無効',confirmDelete:'削除の確認',confirmDeleteDesc:'この記録を削除しますか？元に戻せません。',confirmClear:'全記録をクリア',confirmClearDesc:'全記録をクリアしますか？審査中のものは先に却下されます。元に戻せません。',defaultDir:'デフォルト uploads/',copied:'コピー済！',errorOpen:'開けませんでした',defaultNotifyTitle:'通知が有効になりました',defaultNotifyBody:'新しいファイルがアップロードされると通知されます',uploadSuccess:'アップロード成功',uploadPending:'ファイル提出済み、審査待ち',dirBrowser:'保存先を選択',selectDir:'このフォルダを選択',noSubdirs:'サブフォルダなし'},
+ko:{title:'LAN 파일 전송',notify:'알림',copyHint:'클릭하여 링크 복사',statPending:'심사중',statApproved:'승인됨',statRejected:'거부됨',statBlocked:'차단 IP',settings:'설정',hostname:'호스트명',hostnamePlaceholder:'호스트명 입력',uploadDir:'저장 경로',dirPlaceholder:'절대 경로, 비우면 기본값',port:'포트',autoApprove:'자동 승인',autoApproveDesc:'심사를 건너뛰고 바로 저장',uploadHistory:'업로드 기록',clearAll:'비우기',filterAll:'전체',filterPending:'심사중',filterApproved:'승인됨',filterRejected:'거부됨',blockedList:'차단 목록',noBlocked:'차단된 IP 없음',scanQR:'스캔하여 업로드',scanHint:'QR 코드를 스캔하여 파일 업로드',close:'닫기',deleteFiles:'파일도 삭제',cancel:'취소',confirm:'확인',restarting:'서비스 재시작 중, 잠시만 기다려주세요...',emptyHistory:'기록 없음',ipAddr:'IP 주소',action:'작업',fileName:'파일명',size:'크기',status:'상태',uploadIP:'업로드 IP',time:'시간',unblock:'차단 해제',approve:'승인',reject:'거부',blockIP:'IP 차단',viewFile:'파일 보기',delete:'삭제',expandMore:'더보기',collapse:'접기',records:'건',statusPending:'심사중',statusApproved:'승인됨',statusRejected:'거부됨',statusPrePending:'대파일 심사중',statusPreApproved:'대파일 승인됨',notifyOn:'알림 켜짐',notifyOff:'알림 꺼짐',notifyDenied:'알림 비활성화',confirmDelete:'삭제 확인',confirmDeleteDesc:'이 기록을 삭제하시겠습니까? 되돌릴 수 없습니다.',confirmClear:'모든 기록 비우기',confirmClearDesc:'모든 기록을 비우시겠습니까? 심사중인 항목은 먼저 거부됩니다. 되돌릴 수 없습니다.',defaultDir:'기본값 uploads/',copied:'복사됨!',errorOpen:'열기 실패',defaultNotifyTitle:'알림이 활성화되었습니다',defaultNotifyBody:'새 파일이 업로드되면 알림을 받게 됩니다',uploadSuccess:'업로드 성공',uploadPending:'파일 제출됨, 심사 대기중',dirBrowser:'저장 경로 선택',selectDir:'이 폴더 선택',noSubdirs:'하위 폴더 없음'}
+};
+
+var curLang='zh';
+function detectLang(){
+  var saved=localStorage.getItem('lang');
+  if(saved&&T[saved])return saved;
+  var nav=(navigator.language||'zh').toLowerCase();
+  if(nav.startsWith('zh'))return'zh';
+  if(nav.startsWith('es'))return'es';
+  if(nav.startsWith('pt'))return'pt';
+  if(nav.startsWith('fr'))return'fr';
+  if(nav.startsWith('de'))return'de';
+  if(nav.startsWith('it'))return'it';
+  if(nav.startsWith('ja'))return'ja';
+  if(nav.startsWith('ko'))return'ko';
+  return'en';
+}
+function t(k){return(T[curLang]&&T[curLang][k])||(T.zh&&T.zh[k])||k}
+function applyLang(){
+  document.querySelectorAll('[data-i18n]').forEach(function(el){
+    var k=el.getAttribute('data-i18n');
+    if(el.tagName==='INPUT')el.placeholder=t(k);
+    else el.textContent=t(k);
+  });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(function(el){
+    el.placeholder=t(el.getAttribute('data-i18n-placeholder'));
+  });
+  document.getElementById('langLabel').textContent=LANGS[curLang]||curLang;
+  document.querySelectorAll('.lang-option').forEach(function(el){
+    el.classList.toggle('active',el.dataset.lang===curLang);
+  });
+  renderHistory();
+  renderBlocked();
+}
+function setLang(l){
+  curLang=l;
+  localStorage.setItem('lang',l);
+  applyLang();
+  document.getElementById('langDropdown').classList.remove('show');
+}
+function toggleLangDropdown(){
+  document.getElementById('langDropdown').classList.toggle('show');
+}
+document.addEventListener('click',function(e){
+  if(!document.getElementById('langSelect').contains(e.target)){
+    document.getElementById('langDropdown').classList.remove('show');
+  }
+});
+
+(function initLang(){
+  curLang=detectLang();
+  var dd=document.getElementById('langDropdown');
+  var h='';
+  Object.keys(LANGS).forEach(function(k){
+    h+='<div class="lang-option'+(k===curLang?' active':'')+'" data-lang="'+k+'" onclick="setLang(\''+k+'\')">'+LANGS[k]+'</div>';
+  });
+  dd.innerHTML=h;
+  applyLang();
+})();
+
+function updateNotifyBtn(){
+  var btn=document.getElementById('notifyBtn');
+  var label=document.getElementById('notifyLabel');
+  if(!('Notification' in window)){btn.style.display='none';return}
+  if(Notification.permission==='granted'){
+    btn.classList.add('granted');btn.classList.remove('denied');label.setAttribute('data-i18n','notifyOn');label.textContent=t('notifyOn');
+  }else if(Notification.permission==='denied'){
+    btn.classList.remove('granted');btn.classList.add('denied');label.setAttribute('data-i18n','notifyDenied');label.textContent=t('notifyDenied');
+  }else{
+    btn.classList.remove('granted','denied');label.setAttribute('data-i18n','notifyOff');label.textContent=t('notifyOff');
+  }
+}
+function requestNotify(){
+  if(!('Notification' in window))return;
+  if(Notification.permission==='granted')return;
+  if(Notification.permission==='denied'){alert(t('notifyDenied'));return}
+  Notification.requestPermission().then(function(perm){
+    updateNotifyBtn();
+    if(perm==='granted'){
+      new Notification(t('defaultNotifyTitle'),{body:t('defaultNotifyBody'),icon:'/favicon.svg'});
+    }
+  });
+}
+updateNotifyBtn();
+
+function formatSize(b){
+  if(b===0)return'0 B';
+  var k=1024,s=['B','KB','MB','GB','TB'];
+  var i=Math.floor(Math.log(b)/Math.log(k));
+  return parseFloat((b/Math.pow(k,i)).toFixed(1))+' '+s[i];
+}
+function formatTime(ts){
+  var d=new Date(ts*1000);
+  return d.toLocaleDateString('zh-CN',{month:'2-digit',day:'2-digit'})+' '+d.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'});
+}
+
+function api(method,url,cb,body){
+  var x=new XMLHttpRequest();
+  x.open(method,url);
+  x.setRequestHeader('Content-Type','application/json');
+  x.onload=function(){if(cb)cb(JSON.parse(x.responseText))};
+  x.send(body?JSON.stringify(body):null);
+}
+
+function copyUrl(){
+  navigator.clipboard.writeText(clientUrl).then(function(){
+    var el=document.getElementById('clientUrl');
+    el.textContent=t('copied');
+    setTimeout(function(){el.textContent=clientUrl},1500);
+  });
+}
+function showQR(){
+  document.getElementById('qrUrl').textContent=clientUrl;
+  if(qrUrl){
+    document.getElementById('qrImage').innerHTML='<img src="'+qrUrl+'" width="220" height="220">';
+  }else{
+    document.getElementById('qrImage').innerHTML='<div style="padding:20px;color:#b8b4c8">QR Error</div>';
+  }
+  document.getElementById('qrModal').classList.add('show');
+}
+function hideQR(){document.getElementById('qrModal').classList.remove('show')}
+
+function loadSettings(){
+  api('GET','/api/settings',function(d){
+    document.getElementById('autoApprove').checked=d.auto_approve;
+    if(d.hostname){currentHostname=d.hostname;document.getElementById('hostnameDisplay').textContent=d.hostname}
+    var ud=d.upload_dir||'';
+    currentUploadDir=ud;
+    document.getElementById('uploadDirDisplay').textContent=ud||t('defaultDir');
+    document.getElementById('uploadDirDisplay').className=ud?'dir-value':'dir-default';
+    currentPort=d.port||8878;
+    document.getElementById('portDisplay').textContent=currentPort;
+    clientUrl=clientUrl.replace(/:\d+\/c/,':'+currentPort+'/c');
+    applyLang();
+  });
+}
+function toggleAuto(){
+  api('POST','/api/settings',null,{auto_approve:document.getElementById('autoApprove').checked});
+}
+
+function editHostname(){
+  var input=document.getElementById('hostnameInput');
+  input.value=currentHostname;
+  document.getElementById('hostnameDisplay').style.display='none';
+  input.style.display='inline-block';
+  document.getElementById('hostnameEditBtn').style.display='none';
+  document.getElementById('hostnameSaveBtn').style.display='flex';
+  document.getElementById('hostnameCancelBtn').style.display='flex';
+  input.focus();input.select();
+}
+function saveHostname(){
+  var val=document.getElementById('hostnameInput').value.trim();
+  if(!val)return;
+  currentHostname=val;
+  document.getElementById('hostnameDisplay').textContent=val;
+  cancelHostname();
+  api('POST','/api/settings',null,{hostname:val});
+}
+function cancelHostname(){
+  document.getElementById('hostnameDisplay').style.display='inline';
+  document.getElementById('hostnameInput').style.display='none';
+  document.getElementById('hostnameEditBtn').style.display='flex';
+  document.getElementById('hostnameSaveBtn').style.display='none';
+  document.getElementById('hostnameCancelBtn').style.display='none';
+}
+document.getElementById('hostnameInput').addEventListener('keydown',function(e){
+  if(e.key==='Enter')saveHostname();
+  if(e.key==='Escape')cancelHostname();
+});
+
+var browsePath='';
+var selectedPath='';
+
+function editUploadDir(){
+  browsePath=currentUploadDir||'/';
+  selectedPath='';
+  showDirModal();
+  browseDir(browsePath);
+}
+function showDirModal(){document.getElementById('dirModal').classList.add('show')}
+function hideDirModal(){document.getElementById('dirModal').classList.remove('show')}
+function browseDir(p){
+  browsePath=p;
+  selectedPath='';
+  api('GET','/api/browse_dirs?path='+encodeURIComponent(p),function(d){
+    browsePath=d.path;
+    renderBreadcrumb(d.path);
+    renderDirList(d.dirs);
+    document.getElementById('dirCurrentPath').textContent=d.path;
+  });
+}
+function renderBreadcrumb(p){
+  var el=document.getElementById('dirBreadcrumb');
+  var parts=p.split('/').filter(Boolean);
+  var h='<span class="dir-crumb" onclick="browseDir(\'/\')">/</span>';
+  var cum='';
+  for(var i=0;i<parts.length;i++){
+    cum+='/'+parts[i];
+    var rp=cum;
+    h+='<span class="dir-crumb-sep">/</span><span class="dir-crumb" onclick="browseDir(\''+rp.replace(/'/g,"\\'")+'\')">'+parts[i]+'</span>';
+  }
+  el.innerHTML=h;
+}
+function renderDirList(dirs){
+  var el=document.getElementById('dirList');
+  if(!dirs.length){el.innerHTML='<div class="empty">'+t('noSubdirs')+'</div>';return}
+  var h='';
+  dirs.forEach(function(d){
+    h+='<div class="dir-item" data-path="'+d.path+'" onclick="selectItem(this,\''+d.path.replace(/'/g,"\\'")+'\')" ondblclick="browseDir(\''+d.path.replace(/'/g,"\\'")+'\')">';
+    h+='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>';
+    h+='<span>'+d.name+'</span></div>';
+  });
+  el.innerHTML=h;
+}
+function selectItem(el,path){
+  selectedPath=path;
+  document.querySelectorAll('.dir-item').forEach(function(e){e.classList.remove('selected')});
+  el.classList.add('selected');
+  document.getElementById('dirCurrentPath').textContent=path;
+}
+function selectDir(){
+  var val=selectedPath||browsePath;
+  api('POST','/api/settings',function(d){
+    if(d.ok===false){alert(d.message);return}
+    currentUploadDir=d.upload_dir||'';
+    document.getElementById('uploadDirDisplay').textContent=currentUploadDir||t('defaultDir');
+    document.getElementById('uploadDirDisplay').className=currentUploadDir?'dir-value':'dir-default';
+    hideDirModal();
+  },{upload_dir:val});
+}
+
+function openDirectory(){
+  api('POST','/api/open_directory',function(d){
+    if(!d.ok)alert(d.message||t('errorOpen'));
+  });
+}
+
+function editPort(){
+  var input=document.getElementById('portInput');
+  input.value=currentPort;
+  document.getElementById('portDisplay').style.display='none';
+  input.style.display='inline-block';
+  document.getElementById('portEditBtn').style.display='none';
+  document.getElementById('portSaveBtn').style.display='flex';
+  document.getElementById('portCancelBtn').style.display='flex';
+  input.focus();input.select();
+}
+function savePort(){
+  var val=parseInt(document.getElementById('portInput').value);
+  if(isNaN(val)||val<1024||val>65535){alert('Port: 1024-65535');return}
+  if(val===currentPort){cancelPort();return}
+  document.getElementById('loadingOverlay').classList.add('show');
+  api('POST','/api/settings',function(d){
+    if(d.ok===false){
+      document.getElementById('loadingOverlay').classList.remove('show');
+      alert(d.message);
+      return;
+    }
+    currentPort=val;
+    document.getElementById('portDisplay').textContent=val;
+    cancelPort();
+    setTimeout(function(){
+      var loc=window.location;
+      window.location.href=loc.protocol+'//'+loc.hostname+':'+val+loc.pathname;
+    },4000);
+  },{port:val});
+}
+function cancelPort(){
+  document.getElementById('portDisplay').style.display='inline';
+  document.getElementById('portInput').style.display='none';
+  document.getElementById('portEditBtn').style.display='flex';
+  document.getElementById('portSaveBtn').style.display='none';
+  document.getElementById('portCancelBtn').style.display='none';
+}
+document.getElementById('portInput').addEventListener('keydown',function(e){
+  if(e.key==='Enter')savePort();
+  if(e.key==='Escape')cancelPort();
+});
+
+function loadHistory(){
+  var url=currentFilter==='all'?'/api/uploads':'/api/uploads?status='+currentFilter;
+  api('GET',url,function(items){
+    allHistoryItems=items;
+    renderHistory();
+  });
+}
+
+function renderHistory(){
+  var el=document.getElementById('historyTable');
+  if(!allHistoryItems.length){el.innerHTML='<div class="empty">'+t('emptyHistory')+'</div>';return}
+  var items=showAllHistory?allHistoryItems:allHistoryItems.slice(0,10);
+  var h='<table><tr><th>'+t('fileName')+'</th><th>'+t('size')+'</th><th>'+t('status')+'</th><th>'+t('uploadIP')+'</th><th>'+t('time')+'</th><th>'+t('action')+'</th></tr>';
+  items.forEach(function(u){
+    var badge={pending:'badge-pending',approved:'badge-approved',rejected:'badge-rejected',pre_pending:'badge-pre-pending',pre_approved:'badge-pre-approved'}[u.status]||'';
+    var label={pending:t('statusPending'),approved:t('statusApproved'),rejected:t('statusRejected'),pre_pending:t('statusPrePending'),pre_approved:t('statusPreApproved')}[u.status]||u.status;
+    h+='<tr><td class="file-name-cell">';
+    if(u.status==='approved'){h+='<a class="file-link text-ellipsis" title="'+u.filename+'" onclick="openFile(\''+u.id+'\')">'+u.filename+'</a>'}
+    else{h+='<span class="text-ellipsis" title="'+u.filename+'">'+u.filename+'</span>'}
+    h+='</td>';
+    h+='<td>'+formatSize(u.size)+'</td>';
+    h+='<td><span class="badge '+badge+'">'+label+'</span></td>';
+    h+='<td>'+u.ip+'</td><td>'+formatTime(u.time)+'</td>';
+    h+='<td><div class="actions">';
+    if(u.status==='pending'||u.status==='pre_pending'){
+      h+='<button class="btn btn-approve btn-sm" onclick="approve(\''+u.id+'\')">'+t('approve')+'</button>';
+      h+='<button class="btn btn-reject btn-sm" onclick="reject(\''+u.id+'\')">'+t('reject')+'</button>';
+      h+='<button class="btn btn-block btn-sm" onclick="blockIp(\''+u.ip+'\')">'+t('blockIP')+'</button>';
+    }else if(u.status==='approved'){
+      h+='<button class="btn btn-view btn-sm" onclick="openFile(\''+u.id+'\')">'+t('viewFile')+'</button>';
+    }
+    h+='<button class="btn btn-delete btn-sm" onclick="deleteRecord(\''+u.id+'\')">'+t('delete')+'</button>';
+    h+='</div></td></tr>';
+  });
+  h+='</table>';
+  if(allHistoryItems.length>10){
+    h+='<button class="expand-btn" onclick="toggleExpand()">'+(showAllHistory?t('collapse'):t('expandMore')+' ('+allHistoryItems.length+' '+t('records')+')')+'</button>';
+  }
+  el.innerHTML=h;
+}
+function toggleExpand(){showAllHistory=!showAllHistory;renderHistory()}
+
+function loadBlocked(){
+  api('GET','/api/blocked',function(ips){
+    blockedIps=ips;
+    document.getElementById('statBlocked').textContent=ips.length;
+    renderBlocked();
+  });
+}
+function renderBlocked(){
+  var el=document.getElementById('blockedList');
+  if(!blockedIps.length){el.innerHTML='<div class="empty">'+t('noBlocked')+'</div>';return}
+  var h='<table><tr><th>'+t('ipAddr')+'</th><th>'+t('action')+'</th></tr>';
+  blockedIps.forEach(function(ip){
+    h+='<tr><td>'+ip+'</td><td><button class="btn btn-unblock btn-sm" onclick="unblockIp(\''+ip+'\')">'+t('unblock')+'</button></td></tr>';
+  });
+  h+='</table>';
+  el.innerHTML=h;
+}
+
+function approve(id){api('POST','/api/approve',function(){refresh()},{id:id})}
+function reject(id){api('POST','/api/reject',function(){refresh()},{id:id})}
+function blockIp(ip){if(confirm(t('blockIP')+' '+ip+'?'))api('POST','/api/block',function(){refresh()},{ip:ip})}
+function unblockIp(ip){api('POST','/api/unblock',function(){refresh()},{ip:ip})}
+function openFile(id){api('POST','/api/open_file',function(d){if(!d.ok)alert(d.message||t('errorOpen'))},{id:id})}
+
+function deleteRecord(id){
+  confirmCallback=function(deleteFiles){
+    api('POST','/api/delete',function(d){if(d.ok)refresh();else alert(d.message||'Error')},{id:id,delete_file:deleteFiles});
+  };
+  showConfirmModal(t('confirmDelete'),t('confirmDeleteDesc'),true);
+}
+function showClearModal(){
+  confirmCallback=function(deleteFiles){
+    api('POST','/api/clear',function(d){if(d.ok)refresh();else alert('Error')},{delete_files:deleteFiles});
+  };
+  showConfirmModal(t('confirmClear'),t('confirmClearDesc'),true);
+}
+function showConfirmModal(title,desc,showCheckbox){
+  document.getElementById('confirmTitle').textContent=title;
+  document.getElementById('confirmDesc').textContent=desc;
+  document.getElementById('confirmDeleteFiles').checked=false;
+  document.getElementById('confirmDeleteFiles').parentElement.style.display=showCheckbox?'flex':'none';
+  document.getElementById('confirmModal').classList.add('show');
+}
+function hideConfirmModal(){document.getElementById('confirmModal').classList.remove('show');confirmCallback=null}
+function confirmAction(){var df=document.getElementById('confirmDeleteFiles').checked;if(confirmCallback)confirmCallback(df);hideConfirmModal()}
+
+function setFilter(f){
+  currentFilter=f;
+  showAllHistory=false;
+  document.querySelectorAll('.filter-btn').forEach(function(b){
+    b.classList.toggle('active',b.getAttribute('data-filter')===f);
+  });
+  loadHistory();
+}
+
+function showToast(title,body){
+  var el=document.createElement('div');
+  el.className='toast toast-in';
+  el.innerHTML='<div class="toast-title">'+title+'</div><div class="toast-body">'+body+'</div>';
+  document.body.appendChild(el);
+  setTimeout(function(){el.style.opacity='0';el.style.transition='opacity .3s';setTimeout(function(){el.remove()},300)},5000);
+}
+function notifyNewUpload(newCount,newest){
+  var title=t('uploadSuccess');
+  var body=newest.filename+' ('+formatSize(newest.size)+')';
+  showToast(title,body);
+  if('Notification' in window&&Notification.permission==='granted'){
+    try{var n=new Notification(title,{body:body,icon:'/favicon.svg',tag:'upload-'+Date.now()});setTimeout(function(){n.close()},8000)}catch(e){}
+  }
+}
+
+function updateStats(){
+  api('GET','/api/uploads',function(items){
+    var counts={pending:0,approved:0,rejected:0};
+    items.forEach(function(u){
+      if(u.status==='pending'||u.status==='pre_pending')counts.pending++;
+      else if(u.status==='approved'||u.status==='pre_approved')counts.approved++;
+      else if(u.status==='rejected')counts.rejected++;
+    });
+    document.getElementById('statPending').textContent=counts.pending;
+    document.getElementById('statApproved').textContent=counts.approved;
+    document.getElementById('statRejected').textContent=counts.rejected;
+    var total=items.length;
+    if(lastUploadCount>=0&&total>lastUploadCount){
+      var newCount=total-lastUploadCount;
+      var newest=items[0];
+      notifyNewUpload(newCount,newest);
+    }
+    lastUploadCount=total;
+  });
+}
+
+function loadWifi(){
+  api('GET','/api/wifi',function(d){
+    if(d.ssid){
+      document.getElementById('wifiName').textContent=d.ssid;
+      document.getElementById('wifiBadge').style.display='flex';
+    }
+  });
+}
+
+function refresh(){
+  updateStats();
+  loadHistory();
+  loadBlocked();
+}
+
+curLang=detectLang();
+loadSettings();
+loadWifi();
+refresh();
+setInterval(refresh,3000);
+</script>
+</body>
+</html>

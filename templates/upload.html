@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>文件上传</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;min-height:100vh;color:#2d2b3a;display:flex;flex-direction:column;align-items:center;padding:20px;overflow-x:hidden}
+.hostname-header{font-size:42px;font-weight:700;color:#3d3a50;letter-spacing:-1px;margin-bottom:20px;text-align:center;text-shadow:0 1px 2px rgba(255,255,255,.6)}
+body::before{content:'';position:fixed;inset:0;z-index:-2;background:linear-gradient(135deg,#f0eeff 0%,#e8f0ff 35%,#f5f0ff 65%,#eef5ff 100%)}
+body::after{content:'';position:fixed;top:-30%;left:-15%;width:70%;height:70%;border-radius:50%;background:radial-gradient(circle,rgba(140,120,240,.15) 0%,transparent 70%);z-index:-1;filter:blur(80px);animation:orbFloat 20s ease-in-out infinite alternate}
+@keyframes orbFloat{0%{transform:translate(0,0)}100%{transform:translate(15%,10%)}}
+.orb-2{position:fixed;bottom:-25%;right:-10%;width:60%;height:60%;border-radius:50%;background:radial-gradient(circle,rgba(100,140,240,.12) 0%,transparent 70%);z-index:-1;filter:blur(80px);animation:orbFloat2 18s ease-in-out infinite alternate}
+@keyframes orbFloat2{0%{transform:translate(0,0)}100%{transform:translate(-10%,-12%)}}
+
+.lang-bar{position:fixed;top:16px;right:20px;z-index:50}
+.lang-select{position:relative}
+.lang-btn{display:flex;align-items:center;gap:6px;font-size:12px;color:rgba(45,43,58,.6);background:rgba(255,255,255,.6);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);padding:6px 12px;border-radius:8px;border:1px solid rgba(120,100,200,.1);cursor:pointer;transition:all .2s;user-select:none}
+.lang-btn:hover{background:rgba(255,255,255,.85);border-color:rgba(120,100,200,.25)}
+.lang-btn svg{opacity:.5}
+.lang-dropdown{display:none;position:absolute;top:calc(100% + 4px);right:0;background:rgba(255,255,255,.92);backdrop-filter:blur(20px);border:1px solid rgba(120,100,200,.12);border-radius:10px;box-shadow:0 8px 32px rgba(100,80,160,.15);z-index:60;min-width:140px;overflow:hidden}
+.lang-dropdown.show{display:block}
+.lang-option{padding:8px 14px;font-size:13px;color:#4a475e;cursor:pointer;transition:background .15s}
+.lang-option:hover{background:rgba(120,100,200,.08)}
+.lang-option.active{color:#5b4fc4;font-weight:600;background:rgba(102,126,234,.08)}
+
+.container{background:rgba(255,255,255,.55);backdrop-filter:blur(28px) saturate(1.5);-webkit-backdrop-filter:blur(28px) saturate(1.5);border:1px solid rgba(255,255,255,.7);border-radius:20px;width:100%;max-width:600px;padding:40px;height:fit-content;box-shadow:0 8px 40px rgba(100,80,160,.08)}
+
+h1{text-align:center;margin-bottom:6px;font-size:16px;font-weight:600;letter-spacing:-.3px;display:flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(135deg,#667eea,#764ba2);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+h1 svg{color:#667eea;opacity:.7}
+.subtitle{text-align:center;color:#a09cb2;margin-bottom:28px;font-size:13px}
+
+.drop-zone{border:2px dashed rgba(120,100,200,.18);border-radius:14px;padding:36px 20px;text-align:center;transition:all .3s;cursor:pointer;background:rgba(120,100,200,.03)}
+.drop-zone:hover{border-color:rgba(102,126,234,.4);background:rgba(102,126,234,.05)}
+.drop-zone.dragover{border-color:rgba(102,126,234,.6);background:rgba(102,126,234,.08);transform:scale(1.01)}
+.drop-zone-icon{margin-bottom:10px;opacity:.35}
+.drop-zone-icon svg{width:44px;height:44px;color:#7c6bc4}
+.drop-zone-text{color:#6b6882;font-size:15px;margin-bottom:4px}
+.drop-zone-hint{color:#b8b4c8;font-size:12px}
+#fileInput{display:none}
+
+.file-list{margin-top:16px}
+.file-item{background:rgba(120,100,200,.05);border-radius:10px;padding:14px;margin-bottom:10px;border:1px solid rgba(120,100,200,.08)}
+.file-info{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.file-name{font-weight:500;color:#3d3a50;word-break:break-all;flex:1;margin-right:10px;font-size:14px}
+.file-size{color:#a09cb2;font-size:12px;white-space:nowrap}
+.progress-container{width:100%;height:5px;background:rgba(120,100,200,.08);border-radius:3px;overflow:hidden}
+.progress-bar{height:100%;background:linear-gradient(90deg,#667eea,#764ba2);width:0%;transition:width .2s;border-radius:3px}
+.progress-text{text-align:right;font-size:11px;color:#667eea;margin-top:4px;font-weight:500}
+
+.status{margin-top:16px;padding:10px 14px;border-radius:10px;text-align:center;font-size:13px;display:none}
+.status.success{background:rgba(5,150,105,.08);color:#047857;border:1px solid rgba(5,150,105,.12);display:block}
+.status.error{background:rgba(220,38,38,.06);color:#b91c1c;border:1px solid rgba(220,38,38,.1);display:block}
+.status.pending{background:rgba(217,119,6,.08);color:#b45309;border:1px solid rgba(217,119,6,.12);display:block}
+.status.uploading{background:rgba(102,126,234,.08);color:#5b4fc4;border:1px solid rgba(102,126,234,.12);display:block}
+
+.my-uploads{margin-top:28px;border-top:1px solid rgba(120,100,200,.06);padding-top:20px}
+.my-uploads h3{font-size:14px;color:#6b6882;margin-bottom:12px;font-weight:500}
+.upload-item{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid rgba(120,100,200,.04);font-size:13px}
+.upload-item:last-child{border-bottom:none}
+.upload-name{flex:1;color:#4a475e;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.upload-size{color:#b8b4c8;font-size:12px;white-space:nowrap}
+.badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600;letter-spacing:.3px}
+.badge-pending{background:rgba(217,119,6,.1);color:#b45309;border:1px solid rgba(217,119,6,.15)}
+.badge-approved{background:rgba(5,150,105,.08);color:#047857;border:1px solid rgba(5,150,105,.12)}
+.badge-rejected{background:rgba(220,38,38,.06);color:#b91c1c;border:1px solid rgba(220,38,38,.1)}
+.badge-blocked{background:rgba(124,58,237,.08);color:#6d28d9;border:1px solid rgba(124,58,237,.12)}
+.empty{text-align:center;padding:20px;color:#b8b4c8;font-size:13px}
+.blocked-banner{background:rgba(220,38,38,.06);color:#b91c1c;padding:14px;border-radius:10px;text-align:center;font-size:13px;margin-bottom:16px;display:none;border:1px solid rgba(220,38,38,.1)}
+</style>
+</head>
+<body>
+<div class="orb-2"></div>
+
+<div class="lang-bar">
+  <div class="lang-select" id="langSelect">
+    <div class="lang-btn" onclick="toggleLangDropdown()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+      <span id="langLabel">中文</span>
+    </div>
+    <div class="lang-dropdown" id="langDropdown"></div>
+  </div>
+</div>
+
+<div class="hostname-header">{{HOSTNAME}}</div>
+
+<div class="container">
+  <h1>
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m8 17l4-4l4 4"/></svg>
+    <span data-i18n="title">局域网文件上传服务</span>
+  </h1>
+  <p class="subtitle" data-i18n="subtitle">选择或拖拽文件到此处上传</p>
+  <div class="blocked-banner" id="blockedBanner" data-i18n="blockedBanner">你的IP已被管理员封禁，无法上传文件</div>
+  <div class="drop-zone" id="dropZone">
+    <div class="drop-zone-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 13v8m-8-6.101A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="m8 17l4-4l4 4"/></svg>
+    </div>
+    <div class="drop-zone-text" data-i18n="dropZoneText">点击或拖拽文件到此处上传</div>
+    <div class="drop-zone-hint" data-i18n="dropZoneHint">支持任意类型文件，单文件最大 20GB</div>
+  </div>
+  <input type="file" id="fileInput" multiple>
+  <div class="file-list" id="fileList"></div>
+  <div class="status" id="status"></div>
+  <div class="my-uploads">
+    <h3 data-i18n="myUploads">我的上传记录</h3>
+    <div id="myUploads"><div class="empty" data-i18n="emptyUploads">暂无上传记录</div></div>
+  </div>
+</div>
+
+<script>
+var LANGS={zh:'中文',en:'English',es:'Español',pt:'Português',fr:'Français',de:'Deutsch',it:'Italiano',ja:'日本語',ko:'한국어'};
+var T={
+zh:{title:'局域网文件上传服务',subtitle:'选择或拖拽文件到此处上传',dropZoneText:'点击或拖拽文件到此处上传',dropZoneHint:'支持任意类型文件，单文件最大 20GB',blockedBanner:'你的IP已被管理员封禁，无法上传文件',myUploads:'我的上传记录',emptyUploads:'暂无上传记录',uploading:'正在上传',uploadSuccess:'上传成功!',uploadPending:'文件已提交，等待管理员审核',uploadError:'上传失败',networkError:'网络错误',ipBlocked:'你的IP已被封禁，无法上传',largeFileWait:'大文件需要管理员审核，请等待...',largeFilePass:'审核通过，开始上传',largeFileReject:'大文件审核被拒绝',largeFileTimeout:'审核超时，请重试',statusPending:'审核中',statusApproved:'已通过',statusRejected:'已拒绝',statusPrePending:'大文件待审',statusPreApproved:'大文件已审'},
+en:{title:'LAN File Upload Service',subtitle:'Select or drag files to upload',dropZoneText:'Click or drag files here to upload',dropZoneHint:'Any file type, max 20GB per file',blockedBanner:'Your IP has been blocked by admin, upload disabled',myUploads:'My Uploads',emptyUploads:'No uploads yet',uploading:'Uploading',uploadSuccess:'Upload successful!',uploadPending:'File submitted, awaiting review',uploadError:'Upload failed',networkError:'Network error',ipBlocked:'Your IP has been blocked',largeFileWait:'Large file requires admin review, please wait...',largeFilePass:'Review passed, starting upload',largeFileReject:'Large file review rejected',largeFileTimeout:'Review timed out, please retry',statusPending:'Pending',statusApproved:'Approved',statusRejected:'Rejected',statusPrePending:'Large File Pending',statusPreApproved:'Large File Approved'},
+es:{title:'Servicio de Subida LAN',subtitle:'Selecciona o arrastra archivos para subir',dropZoneText:'Haz clic o arrastra archivos aquí',dropZoneHint:'Cualquier tipo, máx 20GB por archivo',blockedBanner:'Tu IP ha sido bloqueada por el administrador',myUploads:'Mis Subidas',emptyUploads:'Sin subidas aún',uploading:'Subiendo',uploadSuccess:'¡Subida exitosa!',uploadPending:'Archivo enviado, esperando revisión',uploadError:'Error de subida',networkError:'Error de red',ipBlocked:'Tu IP ha sido bloqueada',largeFileWait:'Archivo grande requiere revisión, espera...',largeFilePass:'Revisión aprobada, iniciando subida',largeFileReject:'Revisión de archivo grande rechazada',largeFileTimeout:'Tiempo de revisión agotado',statusPending:'Pendiente',statusApproved:'Aprobado',statusRejected:'Rechazado',statusPrePending:'Archivo grande pendiente',statusPreApproved:'Archivo grande aprobado'},
+pt:{title:'Serviço de Upload LAN',subtitle:'Selecione ou arraste arquivos para enviar',dropZoneText:'Clique ou arraste arquivos aqui',dropZoneHint:'Qualquer tipo, máx 20GB por arquivo',blockedBanner:'Seu IP foi bloqueado pelo administrador',myUploads:'Meus Envios',emptyUploads:'Nenhum envio ainda',uploading:'Enviando',uploadSuccess:'Envio bem-sucedido!',uploadPending:'Arquivo enviado, aguardando revisão',uploadError:'Erro no envio',networkError:'Erro de rede',ipBlocked:'Seu IP foi bloqueado',largeFileWait:'Arquivo grande requer revisão, aguarde...',largeFilePass:'Revisão aprovada, iniciando envio',largeFileReject:'Revisão de arquivo grande rejeitada',largeFileTimeout:'Tempo de revisão esgotado',statusPending:'Pendente',statusApproved:'Aprovado',statusRejected:'Rejeitado',statusPrePending:'Arquivo grande pendente',statusPreApproved:'Arquivo grande aprovado'},
+fr:{title:"Service d'Upload LAN",subtitle:'Sélectionnez ou glissez des fichiers',dropZoneText:'Cliquez ou glissez des fichiers ici',dropZoneHint:'Tout type, max 20Go par fichier',blockedBanner:'Votre IP a été bloquée par administrateur',myUploads:'Mes Envois',emptyUploads:'Aucun envoi',uploading:'Envoi en cours',uploadSuccess:'Envoi réussi!',uploadPending:'Fichier soumis, en attente de révision',uploadError:"Échec de l'envoi",networkError:'Erreur réseau',ipBlocked:'Votre IP a été bloquée',largeFileWait:'Fichier gros nécessite une révision, patientez...',largeFilePass:'Révision approuvée, début de envoi',largeFileReject:'Révision du fichier rejetée',largeFileTimeout:'Délai de révision dépassé',statusPending:'En attente',statusApproved:'Approuvé',statusRejected:'Rejeté',statusPrePending:'Gros fichier en attente',statusPreApproved:'Gros fichier approuvé'},
+de:{title:'LAN-Upload-Dienst',subtitle:'Dateien auswählen oder hierher ziehen',dropZoneText:'Klicken oder Dateien hierher ziehen',dropZoneHint:'Beliebiger Typ, max 20GB pro Datei',blockedBanner:'Ihre IP wurde vom Administrator blockiert',myUploads:'Meine Uploads',emptyUploads:'Noch keine Uploads',uploading:'Hochladen',uploadSuccess:'Upload erfolgreich!',uploadPending:'Datei eingereicht, wartet auf Prüfung',uploadError:'Upload fehlgeschlagen',networkError:'Netzwerkfehler',ipBlocked:'Ihre IP wurde blockiert',largeFileWait:'Große Datei erfordert Prüfung, bitte warten...',largeFilePass:'Prüfung bestanden, Upload startet',largeFileReject:'Große Datei abgelehnt',largeFileTimeout:'Prüfungszeit abgelaufen',statusPending:'Ausstehend',statusApproved:'Genehmigt',statusRejected:'Abgelehnt',statusPrePending:'Große Datei ausstehend',statusPreApproved:'Große Datei genehmigt'},
+it:{title:'Servizio Upload LAN',subtitle:'Seleziona o trascina i file',dropZoneText:'Clicca o trascina i file qui',dropZoneHint:'Qualsiasi tipo, max 20GB per file',blockedBanner:'Il tuo IP è stato bloccato dall\'amministratore',myUploads:'I Miei Upload',emptyUploads:'Nessun upload ancora',uploading:'Caricamento',uploadSuccess:'Caricamento riuscito!',uploadPending:'File inviato, in attesa di revisione',uploadError:'Errore di caricamento',networkError:'Errore di rete',ipBlocked:'Il tuo IP è stato bloccato',largeFileWait:'File grande richiede revisione, attendere...',largeFilePass:'Revisione approvata, caricamento avviato',largeFileReject:'Revisione file grande rifiutata',largeFileTimeout:'Tempo di revisione scaduto',statusPending:'In attesa',statusApproved:'Approvato',statusRejected:'Rifiutato',statusPrePending:'File grande in attesa',statusPreApproved:'File grande approvato'},
+ja:{title:'LANファイルアップロード',subtitle:'ファイルを選択またはドロップ',dropZoneText:'クリックまたはファイルをドロップ',dropZoneHint:'任意のタイプ、1ファイル最大20GB',blockedBanner:'管理者によりIPがブロックされました',myUploads:'アップロード履歴',emptyUploads:'アップロードなし',uploading:'アップロード中',uploadSuccess:'アップロード成功!',uploadPending:'ファイル提出済み、審査待ち',uploadError:'アップロード失敗',networkError:'ネットワークエラー',ipBlocked:'IPがブロックされました',largeFileWait:'大ファイルは審査が必要です、お待ちください...',largeFilePass:'審査通過、アップロード開始',largeFileReject:'大ファイル審査が却下されました',largeFileTimeout:'審査がタイムアウトしました',statusPending:'審査中',statusApproved:'承認済',statusRejected:'却下',statusPrePending:'大ファイル審査中',statusPreApproved:'大ファイル承認済'},
+ko:{title:'LAN 파일 업로드',subtitle:'파일 선택 또는 드래그하여 업로드',dropZoneText:'클릭 또는 파일을 여기에 드래그',dropZoneHint:'모든 파일 유형, 파일당 최대 20GB',blockedBanner:'관리자에 의해 IP가 차단되었습니다',myUploads:'내 업로드',emptyUploads:'아직 업로드 없음',uploading:'업로드 중',uploadSuccess:'업로드 성공!',uploadPending:'파일 제출됨, 심사 대기중',uploadError:'업로드 실패',networkError:'네트워크 오류',ipBlocked:'IP가 차단되었습니다',largeFileWait:'대파일은 심사가 필요합니다, 잠시만 기다려주세요...',largeFilePass:'심사 통과, 업로드 시작',largeFileReject:'대파일 심사가 거부되었습니다',largeFileTimeout:'심사 시간 초과',statusPending:'심사중',statusApproved:'승인됨',statusRejected:'거부됨',statusPrePending:'대파일 심사중',statusPreApproved:'대파일 승인됨'}
+};
+
+var curLang='zh';
+function detectLang(){
+  var saved=localStorage.getItem('lang');
+  if(saved&&T[saved])return saved;
+  var nav=(navigator.language||'zh').toLowerCase();
+  if(nav.startsWith('zh'))return'zh';
+  if(nav.startsWith('es'))return'es';
+  if(nav.startsWith('pt'))return'pt';
+  if(nav.startsWith('fr'))return'fr';
+  if(nav.startsWith('de'))return'de';
+  if(nav.startsWith('it'))return'it';
+  if(nav.startsWith('ja'))return'ja';
+  if(nav.startsWith('ko'))return'ko';
+  return'en';
+}
+function t(k){return(T[curLang]&&T[curLang][k])||(T.zh&&T.zh[k])||k}
+function applyLang(){
+  document.querySelectorAll('[data-i18n]').forEach(function(el){
+    var k=el.getAttribute('data-i18n');
+    if(el.tagName==='INPUT')el.placeholder=t(k);
+    else el.textContent=t(k);
+  });
+  document.getElementById('langLabel').textContent=LANGS[curLang]||curLang;
+  document.querySelectorAll('.lang-option').forEach(function(el){
+    el.classList.toggle('active',el.dataset.lang===curLang);
+  });
+  renderMyUploads();
+}
+function setLang(l){
+  curLang=l;
+  localStorage.setItem('lang',l);
+  applyLang();
+  document.getElementById('langDropdown').classList.remove('show');
+}
+function toggleLangDropdown(){
+  document.getElementById('langDropdown').classList.toggle('show');
+}
+document.addEventListener('click',function(e){
+  if(!document.getElementById('langSelect').contains(e.target)){
+    document.getElementById('langDropdown').classList.remove('show');
+  }
+});
+
+var dropZone=document.getElementById('dropZone');
+var fileInput=document.getElementById('fileInput');
+var fileList=document.getElementById('fileList');
+var statusEl=document.getElementById('status');
+var myClientIp=null;
+var blocked=false;
+var allUploads=[];
+
+(function initLang(){
+  curLang=detectLang();
+  var dd=document.getElementById('langDropdown');
+  var h='';
+  Object.keys(LANGS).forEach(function(k){
+    h+='<div class="lang-option'+(k===curLang?' active':'')+'" data-lang="'+k+'" onclick="setLang(\''+k+'\')">'+LANGS[k]+'</div>';
+  });
+  dd.innerHTML=h;
+  applyLang();
+})();
+
+dropZone.addEventListener('click',function(){if(!blocked)fileInput.click()});
+dropZone.addEventListener('dragover',function(e){e.preventDefault();dropZone.classList.add('dragover')});
+dropZone.addEventListener('dragleave',function(){dropZone.classList.remove('dragover')});
+dropZone.addEventListener('drop',function(e){
+  e.preventDefault();dropZone.classList.remove('dragover');
+  if(!blocked)handleFiles(e.dataTransfer.files);
+});
+fileInput.addEventListener('change',function(e){handleFiles(e.target.files)});
+
+function formatSize(b){
+  if(b===0)return'0 B';var k=1024,s=['B','KB','MB','GB','TB'];
+  var i=Math.floor(Math.log(b)/Math.log(k));return parseFloat((b/Math.pow(k,i)).toFixed(1))+' '+s[i];
+}
+function formatTime(ts){
+  var d=new Date(ts*1000);
+  return d.toLocaleDateString('zh-CN',{month:'2-digit',day:'2-digit'})+' '+d.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'});
+}
+
+function handleFiles(files){for(var i=0;i<files.length;i++)uploadFile(files[i])}
+
+function uploadFile(file){
+  var ONE_GB=1024*1024*1024;
+  if(file.size>ONE_GB){
+    uploadLargeFile(file);
+  }else{
+    uploadSmallFile(file);
+  }
+}
+
+function uploadSmallFile(file,preId){
+  var id='f_'+Date.now()+'_'+Math.random().toString(36).substr(2,6);
+  var item=document.createElement('div');item.className='file-item';item.id=id;
+  item.innerHTML='<div class="file-info"><span class="file-name">'+file.name+'</span><span class="file-size">'+formatSize(file.size)+'</span></div><div class="progress-container"><div class="progress-bar" id="'+id+'_bar"></div></div><div class="progress-text" id="'+id+'_pct">0%</div>';
+  fileList.appendChild(item);
+
+  var xhr=new XMLHttpRequest();
+  var fd=new FormData();fd.append('file',file);
+  if(preId)fd.append('pre_id',preId);
+
+  xhr.upload.addEventListener('progress',function(e){
+    if(e.lengthComputable){
+      var p=Math.round(e.loaded/e.total*100);
+      document.getElementById(id+'_bar').style.width=p+'%';
+      document.getElementById(id+'_pct').textContent=p+'%';
+    }
+  });
+  xhr.addEventListener('load',function(){
+    try{
+      var res=JSON.parse(xhr.responseText);
+      if(res.success){
+        if(res.blocked){showStatus('error',t('ipBlocked'));blocked=true;showBlocked();return}
+        if(res.status==='pending'){showStatus('pending',t('uploadPending'))}
+        else{showStatus('success','"'+file.name+'" '+t('uploadSuccess'))}
+        loadMyUploads();
+      }else{
+        showStatus('error',res.message);
+      }
+    }catch(e){showStatus('error',t('uploadError'))}
+    setTimeout(function(){var el=document.getElementById(id);if(el)el.remove()},2000);
+  });
+  xhr.addEventListener('error',function(){
+    showStatus('error',t('networkError'));setTimeout(function(){var el=document.getElementById(id);if(el)el.remove()},2000);
+  });
+  xhr.open('POST','/upload');xhr.send(fd);
+  showStatus('uploading',t('uploading')+' "'+file.name+'"...');
+}
+
+function uploadLargeFile(file){
+  var id='f_'+Date.now()+'_'+Math.random().toString(36).substr(2,6);
+  var item=document.createElement('div');item.className='file-item';item.id=id;
+  item.innerHTML='<div class="file-info"><span class="file-name">'+file.name+'</span><span class="file-size">'+formatSize(file.size)+'</span></div><div class="progress-container"><div class="progress-bar" id="'+id+'_bar" style="width:0%"></div></div><div class="progress-text" id="'+id+'_pct">'+t('statusPrePending')+'</div>';
+  fileList.appendChild(item);
+  showStatus('uploading',t('largeFileWait'));
+
+  var xhr=new XMLHttpRequest();
+  xhr.open('POST','/api/pre_approve');
+  xhr.setRequestHeader('Content-Type','application/json');
+  xhr.onload=function(){
+    try{
+      var res=JSON.parse(xhr.responseText);
+      if(!res.ok){showStatus('error',res.message||t('uploadError'));return}
+      pollPreApproval(res.id,file,id);
+    }catch(e){showStatus('error',t('uploadError'))}
+  };
+  xhr.onerror=function(){showStatus('error',t('networkError'))};
+  xhr.send(JSON.stringify({filename:file.name,size:file.size}));
+}
+
+function pollPreApproval(preId,file,uiId){
+  var elapsed=0;
+  var maxWait=600000;
+  var poll=setInterval(function(){
+    elapsed+=3000;
+    if(elapsed>maxWait){
+      clearInterval(poll);
+      showStatus('error',t('largeFileTimeout'));
+      var el=document.getElementById(uiId);if(el)el.remove();
+      return;
+    }
+    var xhr=new XMLHttpRequest();
+    xhr.open('GET','/api/uploads');
+    xhr.onload=function(){
+      try{
+        var all=JSON.parse(xhr.responseText);
+        var rec=null;
+        for(var i=0;i<all.length;i++){if(all[i].id===preId){rec=all[i];break}}
+        if(!rec)return;
+        if(rec.status==='pre_approved'){
+          clearInterval(poll);
+          document.getElementById(uiId+'_pct').textContent=t('largeFilePass');
+          uploadSmallFile(file,preId);
+          var el=document.getElementById(uiId);if(el)el.remove();
+        }else if(rec.status==='rejected'){
+          clearInterval(poll);
+          showStatus('error',t('largeFileReject'));
+          var el=document.getElementById(uiId);if(el)el.remove();
+        }
+      }catch(e){}
+    };
+    xhr.send();
+  },3000);
+}
+
+function showStatus(type,msg){
+  statusEl.className='status '+type;statusEl.textContent=msg;
+  if(type==='success'||type==='error')setTimeout(function(){statusEl.style.display='none'},4000);
+}
+
+function showBlocked(){
+  document.getElementById('blockedBanner').style.display='block';
+  dropZone.style.opacity='.3';dropZone.style.cursor='not-allowed';
+}
+
+var STATUS_LABELS={pending:'statusPending',approved:'statusApproved',rejected:'statusRejected',pre_pending:'statusPrePending',pre_approved:'statusPreApproved'};
+var STATUS_BADGES={pending:'badge-pending',approved:'badge-approved',rejected:'badge-rejected',pre_pending:'badge-pending',pre_approved:'badge-approved'};
+
+function renderMyUploads(){
+  var el=document.getElementById('myUploads');
+  var mine=allUploads.filter(function(u){return u.ip===myClientIp});
+  if(!mine.length){el.innerHTML='<div class="empty" data-i18n="emptyUploads">'+t('emptyUploads')+'</div>';return}
+  var h='';
+  mine.forEach(function(u){
+    var badge=STATUS_BADGES[u.status]||'';
+    var label=t(STATUS_LABELS[u.status]||u.status);
+    h+='<div class="upload-item"><span class="upload-name">'+u.filename+'</span><span class="upload-size">'+formatSize(u.size)+'</span><span class="badge '+badge+'">'+label+'</span></div>';
+  });
+  el.innerHTML=h;
+}
+
+function loadMyUploads(){
+  var xhr=new XMLHttpRequest();
+  xhr.open('GET','/api/client_ip');
+  xhr.onload=function(){
+    var d=JSON.parse(xhr.responseText);
+    myClientIp=d.ip;
+    var xhr2=new XMLHttpRequest();
+    xhr2.open('GET','/api/uploads');
+    xhr2.onload=function(){
+      allUploads=JSON.parse(xhr2.responseText);
+      renderMyUploads();
+    };
+    xhr2.send();
+  };
+  xhr.send();
+}
+
+loadMyUploads();
+setInterval(loadMyUploads,5000);
+</script>
+</body>
+</html>

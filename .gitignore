@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# macOS
+.DS_Store
+
+# Runtime data
+uploads/
+data/state.json
+
+# Build output
+dist/
+
+# IDE
+.vscode/
+.idea/
