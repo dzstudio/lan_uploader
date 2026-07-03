@@ -769,6 +769,15 @@ class Handler(BaseHTTPRequestHandler):
             self._json(200, {'ok': True})
             return
 
+        if path == '/api/clear_my_uploads':
+            ip = self._client_ip()
+            to_remove = [uid for uid, rec in state['uploads'].items() if rec.get('ip') == ip]
+            for uid in to_remove:
+                del state['uploads'][uid]
+            save_state()
+            self._json(200, {'ok': True, 'count': len(to_remove)})
+            return
+
         if path == '/api/open_file':
             import subprocess, platform
             body = self._read_body()
